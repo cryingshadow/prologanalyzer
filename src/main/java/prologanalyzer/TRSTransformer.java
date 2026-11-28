@@ -26,12 +26,12 @@ public class TRSTransformer {
         final BufferedWriter writer
     ) throws IOException {
         final VertexSets sets = TRSTransformer.computeVertexSets(graph);
-        final List<TermPair> rules = new LinkedList<TermPair>();
+        final Set<TermPair> rules = new LinkedHashSet<TermPair>();
         switch (mode) {
         case NON_TERMINATION:
             final List<SymbolicEvaluationPath> paths = TRSTransformer.calculateAllEvaluationPaths(graph, sets, false);
             for (final SymbolicEvaluationPath path : paths) {
-                TRSTransformer.transformPathToRulesForNonTermination(path, rules, graph, sets);
+                TRSTransformer.transformPathToRulesForNonTermination(path, rules);
             }
             break;
         case TERMINATION:
@@ -248,16 +248,7 @@ public class TRSTransformer {
         return new PrologTerm(TRSTransformer.OUT_SYMBOL_PREFIX + vertex.id().toString(), arguments);
     }
 
-    private static PrologTerm encodeTermForNonTermination(
-        final Vertex<AbstractState> vertex,
-        final Graph<AbstractState, SymbolicEvaluationEdgeLabel> graph,
-        final VertexSets sets
-    ) {
-        if (sets.instanceParents().contains(vertex)) {
-            final Edge<SymbolicEvaluationEdgeLabel, AbstractState> edge =
-                graph.getAdjacencySet(vertex).iterator().next();
-            return TRSTransformer.encodeTermForNonTermination(edge.to(), graph, sets);
-        }
+    private static PrologTerm encodeTermForNonTermination(final Vertex<AbstractState> vertex) {
         final List<PrologTerm> arguments =
             new ArrayList<PrologTerm>(vertex.label().get().createSetOfAllGroundVariablesInGoal());
         return new PrologTerm(TRSTransformer.SYMBOL_PREFIX + vertex.id().toString(), arguments);
@@ -324,16 +315,14 @@ public class TRSTransformer {
 
     private static void transformPathToRulesForNonTermination(
         final SymbolicEvaluationPath path,
-        final List<TermPair> rules,
-        final Graph<AbstractState, SymbolicEvaluationEdgeLabel> graph,
-        final VertexSets sets
+        final Set<TermPair> rules
     ) {
         final PrologTerm inTerm =
-            path.substitution().apply(TRSTransformer.encodeTermForNonTermination(path.start(), graph, sets));
+            path.substitution().apply(TRSTransformer.encodeTermForNonTermination(path.start()));
         rules.add(
             new TermPair(
                 inTerm,
-                TRSTransformer.encodeTermForNonTermination(path.end(), graph, sets)
+                TRSTransformer.encodeTermForNonTermination(path.end())
             )
         );
     }

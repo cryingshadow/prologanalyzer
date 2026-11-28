@@ -202,6 +202,34 @@ public class KnowledgeBase {
             .toList());
     }
 
+    private static TermPair simplify(final TermPair pair) {
+        if (Terms.haveSameFunctionSymbol(pair.term1(), pair.term2())) {
+            final int arity = Terms.getArity(pair.term1());
+            if (arity == 1) {
+                return KnowledgeBase.simplify(
+                    new TermPair(pair.term1().arguments.getFirst(), pair.term2().arguments.getFirst())
+                );
+            }
+            Integer index = null;
+            for (int i = 0; i < arity; i++) {
+                if (!pair.term1().arguments.get(i).equals(pair.term2().arguments.get(i))) {
+                    if (index == null) {
+                        index = i;
+                    } else {
+                        return pair;
+                    }
+                }
+            }
+            if (index == null) {
+                throw new IllegalStateException("Equal pair cannot be non-unifying!");
+            }
+            return KnowledgeBase.simplify(
+                new TermPair(pair.term1().arguments.get(index), pair.term2().arguments.get(index))
+            );
+        }
+        return pair;
+    }
+
     private final Set<PrologVariable> free;
 
     private final Set<PrologAbstractVariable> ground;
@@ -364,7 +392,7 @@ public class KnowledgeBase {
                     continue outer;
                 }
             }
-            nonUnifiable.add(pair);
+            nonUnifiable.add(KnowledgeBase.simplify(pair));
         }
         final Set<PrologVariable> toRetain = new LinkedHashSet<PrologVariable>(variables);
         for (final TermPair pair : nonUnifiable) {

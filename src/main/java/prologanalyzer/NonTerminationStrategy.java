@@ -122,7 +122,7 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
                     currentState.knowledge.concretize(this.maxNesting, global.fridge())
                 ).restrictKnowledgeToExistingVariables()
             );
-        final InstanceRule rule = new InstanceRule(currentState, false);
+        final InstanceRule rule = new InstanceRule(currentState, true, true);
         final List<SymbolicEvaluationResult> expansion = rule.apply(newVertex.label().get(), global);
         if (expansion.isEmpty()) {
             return Optional.empty();
@@ -199,7 +199,7 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
                 }
                 final AbstractState otherState = vertex.label().get();
                 if (NonTerminationStrategy.isSingleGoal(otherState)) {
-                    final InstanceRule rule = new InstanceRule(currentState, true);
+                    final InstanceRule rule = new InstanceRule(currentState, true, true);
                     expansion = rule.apply(otherState, global);
                     if (!expansion.isEmpty()) {
                         graph.addEdge(

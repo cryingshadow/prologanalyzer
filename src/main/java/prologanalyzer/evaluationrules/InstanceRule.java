@@ -250,11 +250,14 @@ public class InstanceRule implements SymbolicEvaluationRule {
 
     private final boolean noGroundLoss;
 
+    private final boolean reversed;
+
     private final AbstractState target;
 
-    public InstanceRule(final AbstractState target, final boolean noGroundLoss) {
+    public InstanceRule(final AbstractState target, final boolean noGroundLoss, final boolean reversed) {
         this.target = target;
         this.noGroundLoss = noGroundLoss;
+        this.reversed = reversed;
     }
 
     @Override
@@ -273,6 +276,6 @@ public class InstanceRule implements SymbolicEvaluationRule {
 
     @Override
     public String toString() {
-        return "INSTANCE";
+        return this.reversed ? "CONCRETIZATION" : "INSTANCE";
     }
 }

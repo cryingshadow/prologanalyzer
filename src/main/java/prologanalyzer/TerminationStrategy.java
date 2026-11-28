@@ -137,7 +137,7 @@ public class TerminationStrategy implements SymbolicEvaluationStrategy {
                 }
                 final AbstractState otherState = vertex.label().get();
                 if (otherState.isSingleConjunct()) {
-                    final InstanceRule rule = new InstanceRule(otherState, true);
+                    final InstanceRule rule = new InstanceRule(otherState, true, false);
                     expansion = rule.apply(currentState, global);
                     if (!expansion.isEmpty()) {
                         graph.addEdge(
@@ -155,7 +155,7 @@ public class TerminationStrategy implements SymbolicEvaluationStrategy {
                 }
                 final AbstractState otherState = vertex.label().get();
                 if (otherState.isSingleConjunct()) {
-                    final InstanceRule rule = new InstanceRule(otherState, false);
+                    final InstanceRule rule = new InstanceRule(otherState, false, false);
                     expansion = rule.apply(currentState, global);
                     if (!expansion.isEmpty()) {
                         graph.addEdge(
@@ -247,7 +247,7 @@ public class TerminationStrategy implements SymbolicEvaluationStrategy {
                 List.of(new TermGoalElement(new PrologTerm(term.name, generalizedArguments))),
                 generalizedKnowledge
             );
-        final InstanceRule rule = new InstanceRule(generalizedState, false);
+        final InstanceRule rule = new InstanceRule(generalizedState, false, false);
         final Vertex<AbstractState> newVertex = new Vertex<AbstractState>(generalizedState);
         graph.addVertex(newVertex);
         graph.addEdge(
