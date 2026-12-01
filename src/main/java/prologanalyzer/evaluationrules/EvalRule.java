@@ -38,7 +38,8 @@ public class EvalRule implements SymbolicEvaluationRule {
         if (!mgu.hasPotentialUnificationConflict() || !state.knowledge.isCompatibleWithNonUnification(mgu)) {
             return List.of();
         }
-        final PrologSubstitution mguOnGround = state.knowledge.restrictToGround(mgu);
+        final PrologSubstitution mguRestricted =
+            this.termination ? state.knowledge.restrictToGround(mgu) : mgu.restrictToAbstractVariables();
         final PrologSubstitution mguWithAdditionalRenamings =
             this.termination ?
                 state.knowledge.addRenamings(
@@ -69,7 +70,7 @@ public class EvalRule implements SymbolicEvaluationRule {
                 )
             );
         }
-        newGoalEval.addAll(state.goal.stream().skip(1).map(goal -> goal.apply(mguOnGround)).toList());
+        newGoalEval.addAll(state.goal.stream().skip(1).map(goal -> goal.apply(mguRestricted)).toList());
         result.add(
             new SymbolicEvaluationResult(
                 new AbstractState(
