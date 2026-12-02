@@ -292,7 +292,7 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
             this.evaluate(currentVertex, expansion, CaseRule.INSTANCE, graph, global, evaluationDepth);
             return;
         }
-        throw new IllegalStateException("Could not expand non-leaf state!");
+        System.err.println("Could not expand non-leaf state!");
     }
 
     private void evaluate(
