@@ -27,13 +27,12 @@ public class FocusRule implements SymbolicEvaluationRule {
         if (conjuncts.size() <= this.numberOfConjuncts) {
             return List.of();
         }
-        if (!Terms.computeActiveCuts(term).isEmpty()) {
-            if (
-                !Terms.isCut(conjuncts.get(this.numberOfConjuncts - 1))
-                || !conjuncts.stream().skip(this.numberOfConjuncts).allMatch(Terms::isCut)
-            ) {
-                return List.of();
-            }
+        if (
+            !Terms.computeActiveCuts(
+                Terms.createConjunction(conjuncts.stream().skip(this.numberOfConjuncts).toList())
+            ).isEmpty()
+        ) {
+            return List.of();
         }
         final PrologTerm focus = Terms.createConjunction(conjuncts.stream().limit(this.numberOfConjuncts).toList());
         return List.of(

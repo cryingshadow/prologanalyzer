@@ -28,12 +28,16 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
         final GlobalState global
     ) {
         for (final SymbolicEvaluationRule rule : NonTerminationStrategy.SIMPLE_RULES) {
-            final List<SymbolicEvaluationResult> expansion = rule.apply(currentState, global);
-            if (!expansion.isEmpty()) {
-                final SymbolicEvaluationResult singleExpansion = expansion.getFirst();
-                return Optional.of(
-                    new SymbolicEvaluationExpansion(singleExpansion.state(), rule, singleExpansion.substitution())
-                );
+            try {
+                final List<SymbolicEvaluationResult> expansion = rule.apply(currentState, global);
+                if (!expansion.isEmpty()) {
+                    final SymbolicEvaluationResult singleExpansion = expansion.getFirst();
+                    return Optional.of(
+                        new SymbolicEvaluationExpansion(singleExpansion.state(), rule, singleExpansion.substitution())
+                    );
+                }
+            } catch (final Exception e) {
+                e.printStackTrace();
             }
         }
         return Optional.empty();
@@ -63,10 +67,8 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
             && state.goal.getFirst().hasTerm()
             && !state.goal.getFirst().hasClause()
             && Terms.isConjunction(state.goal.getFirst().getTerm())
-            && (
-                Terms.computeActiveCuts(state.goal.getFirst().getTerm()).isEmpty()
-                || NonTerminationStrategy.hasTwoTrailingCuts(state.goal.getFirst().getTerm())
-            );
+            && state.goal.getFirst().getTerm().arguments.size() == 2
+            && Terms.computeActiveCuts(state.goal.getFirst().getTerm().arguments.getLast()).isEmpty();
     }
 
     private static boolean isSingleGoal(final AbstractState state) {
@@ -107,6 +109,26 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
             e.printStackTrace();
         }
         return graph;
+    }
+
+    private boolean applyRule(
+        final Vertex<AbstractState> vertex,
+        final AbstractState state,
+        final GlobalState global,
+        final SymbolicEvaluationRule rule,
+        final Graph<AbstractState, SymbolicEvaluationEdgeLabel> graph,
+        final int evaluationDepth
+    ) {
+        try {
+            final List<SymbolicEvaluationResult> expansion = rule.apply(state, global);
+            if (!expansion.isEmpty()) {
+                this.evaluate(vertex, expansion, rule, graph, global, evaluationDepth);
+                return true;
+            }
+        } catch (final Exception e) {
+            e.printStackTrace();
+        }
+        return false;
     }
 
     private Optional<Vertex<AbstractState>> concretize(
@@ -182,14 +204,14 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
             );
             return;
         }
-        List<SymbolicEvaluationResult> expansion = UnifyRule.NON_TERMINATION_UNIFY.apply(currentState, global);
-        if (!expansion.isEmpty()) {
-            this.evaluate(currentVertex, expansion, UnifyRule.NON_TERMINATION_UNIFY, graph, global, evaluationDepth);
+        if (
+            this.applyRule(currentVertex, currentState, global, UnifyRule.NON_TERMINATION_UNIFY, graph, evaluationDepth)
+        ) {
             return;
         }
-        expansion = EvalRule.NON_TERMINATION_EVAL.apply(currentState, global);
-        if (!expansion.isEmpty()) {
-            this.evaluate(currentVertex, expansion, EvalRule.NON_TERMINATION_EVAL, graph, global, evaluationDepth);
+        if (
+            this.applyRule(currentVertex, currentState, global, EvalRule.NON_TERMINATION_EVAL, graph, evaluationDepth)
+        ) {
             return;
         }
         if (NonTerminationStrategy.isSingleGoal(currentState)) {
@@ -200,14 +222,18 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
                 final AbstractState otherState = vertex.label().get();
                 if (NonTerminationStrategy.isSingleGoal(otherState)) {
                     final InstanceRule rule = new InstanceRule(currentState, true, true);
-                    expansion = rule.apply(otherState, global);
-                    if (!expansion.isEmpty()) {
-                        graph.addEdge(
-                            currentVertex,
-                            Optional.of(new SymbolicEvaluationEdgeLabel(rule, expansion.getFirst().substitution())),
-                            vertex
-                        );
-                        return;
+                    try {
+                        final List<SymbolicEvaluationResult> expansion = rule.apply(otherState, global);
+                        if (!expansion.isEmpty()) {
+                            graph.addEdge(
+                                currentVertex,
+                                Optional.of(new SymbolicEvaluationEdgeLabel(rule, expansion.getFirst().substitution())),
+                                vertex
+                            );
+                            return;
+                        }
+                    } catch (final Exception e) {
+                        e.printStackTrace();
                     }
                 }
             }
@@ -243,53 +269,41 @@ public class NonTerminationStrategy implements SymbolicEvaluationStrategy {
                 ) {
                     continue;
                 }
-
-                final DropRule rule = new DropRule(1);
-                expansion = rule.apply(currentState, global);
-                this.evaluate(currentVertex, expansion, rule, graph, global, evaluationDepth);
+                this.applyRule(currentVertex, currentState, global, new DropRule(1), graph, evaluationDepth);
                 return;
             }
         }
-        if (NonTerminationStrategy.isFocussable(currentState)) {
-            final PrologTerm term = currentState.goal.getFirst().getTerm();
-            if (NonTerminationStrategy.hasTwoTrailingCuts(term)) {
-                final FocusRule rule = new FocusRule(Terms.getConjuncts(term).size() - 1);
-                expansion = rule.apply(currentState, global);
-                this.evaluate(currentVertex, expansion, rule, graph, global, evaluationDepth);
-                return;
-            } else {
-                final PrologTerm firstConjunct = Terms.getFirstConjunct(term);
-                for (final Vertex<AbstractState> vertex : graph.getVertices()) {
-                    if (vertex == currentVertex) {
-                        continue;
-                    }
-                    final AbstractState otherState = vertex.label().get();
-                    if (otherState.goal.isEmpty()) {
-                        continue;
-                    }
-                    final GoalElement firstGoal = otherState.goal.getFirst();
-                    if (
-                        firstGoal.hasClause()
-                        || firstGoal.isScopeMarker()
-                        || !Terms.haveSameFunctionSymbol(Terms.getFirstConjunct(firstGoal.getTerm()), firstConjunct)
-                    ) {
-                        continue;
-                    }
-                    final FocusRule rule = new FocusRule(1);
-                    expansion = rule.apply(currentState, global);
-                    this.evaluate(currentVertex, expansion, rule, graph, global, evaluationDepth);
-                    return;
-                }
-            }
-        }
-        expansion = CallRule.INSTANCE.apply(currentState, global);
-        if (!expansion.isEmpty()) {
-            this.evaluate(currentVertex, expansion, CallRule.INSTANCE, graph, global, evaluationDepth);
+        final PrologTerm term = currentState.goal.getFirst().getTerm();
+        if (NonTerminationStrategy.hasTwoTrailingCuts(term)) {
+            this.applyRule(currentVertex, currentState, global, DoubleCutRule.INSTANCE, graph, evaluationDepth);
             return;
         }
-        expansion = CaseRule.INSTANCE.apply(currentState, global);
-        if (!expansion.isEmpty()) {
-            this.evaluate(currentVertex, expansion, CaseRule.INSTANCE, graph, global, evaluationDepth);
+        if (NonTerminationStrategy.isFocussable(currentState)) {
+            final PrologTerm firstConjunct = Terms.getFirstConjunct(term);
+            for (final Vertex<AbstractState> vertex : graph.getVertices()) {
+                if (vertex == currentVertex) {
+                    continue;
+                }
+                final AbstractState otherState = vertex.label().get();
+                if (otherState.goal.isEmpty()) {
+                    continue;
+                }
+                final GoalElement firstGoal = otherState.goal.getFirst();
+                if (
+                    firstGoal.hasClause()
+                    || firstGoal.isScopeMarker()
+                    || !Terms.haveSameFunctionSymbol(Terms.getFirstConjunct(firstGoal.getTerm()), firstConjunct)
+                ) {
+                    continue;
+                }
+                this.applyRule(currentVertex, currentState, global, new FocusRule(1), graph, evaluationDepth);
+                return;
+            }
+        }
+        if (this.applyRule(currentVertex, currentState, global, CallRule.INSTANCE, graph, evaluationDepth)) {
+            return;
+        }
+        if (this.applyRule(currentVertex, currentState, global, CaseRule.INSTANCE, graph, evaluationDepth)) {
             return;
         }
         System.err.println("Could not expand non-leaf state!");
